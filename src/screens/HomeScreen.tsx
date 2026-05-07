@@ -1,5 +1,7 @@
-import React, {useRef, useState} from 'react';
+import React, {useRef, useState, useEffect} from 'react';
 import {
+  Animated,
+  Easing,
   ScrollView,
   StatusBar,
   StyleSheet,
@@ -8,6 +10,7 @@ import {
   TouchableOpacity,
   View,
   ToastAndroid,
+  SafeAreaView,
 } from 'react-native';
 import {useStore} from '../store/store';
 import {useBottomTabBarHeight} from '@react-navigation/bottom-tabs';
@@ -20,9 +23,8 @@ import {
 } from '../theme/theme';
 import HeaderBar from '../components/HeaderBar';
 import CustomIcon from '../components/CustomIcon';
-import {FlatList} from 'react-native';
+import {FlatList, Animated as RNAnimated, Easing as RNEasing, Dimensions} from 'react-native';
 import CoffeeCard from '../components/CoffeeCard';
-import {Dimensions} from 'react-native';
 
 const getCategoriesFromData = (data: any) => {
   let temp: any = {};
@@ -67,6 +69,66 @@ const HomeScreen = ({navigation}: any) => {
 
   const ListRef: any = useRef<FlatList>();
   const tabBarHeight = useBottomTabBarHeight();
+
+  // ── Advanced Animations ──────────────────────────────────────────
+  const titleAnim = useRef(new Animated.Value(0)).current;
+  const searchAnim = useRef(new Animated.Value(0)).current;
+  const listAnim = useRef(new Animated.Value(0)).current;
+  const scrollX = useRef(new Animated.Value(0)).current;
+  const searchFocusAnim = useRef(new Animated.Value(0)).current;
+
+  const CARD_WIDTH = Dimensions.get('window').width * 0.38;
+  const ITEM_SIZE = CARD_WIDTH + SPACING.space_20;
+
+  useEffect(() => {
+    Animated.stagger(120, [
+      Animated.timing(titleAnim, {
+        toValue: 1,
+        duration: 500,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(searchAnim, {
+        toValue: 1,
+        duration: 500,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(listAnim, {
+        toValue: 1,
+        duration: 600,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }, []);
+
+  const titleStyle = {
+    opacity: titleAnim,
+    transform: [{translateY: titleAnim.interpolate({inputRange: [0, 1], outputRange: [24, 0]})}],
+  };
+  const searchStyle = {
+    opacity: searchAnim,
+    transform: [{translateY: searchAnim.interpolate({inputRange: [0, 1], outputRange: [20, 0]})}],
+  };
+  const focusStyle = {
+    borderColor: searchFocusAnim.interpolate({
+      inputRange: [0, 1],
+      outputRange: [COLORS.primaryDarkGreyHex, COLORS.primaryOrangeHex],
+    }),
+    borderWidth: searchFocusAnim.interpolate({
+      inputRange: [0, 1],
+      outputRange: [0, 1.5],
+    }),
+    shadowColor: COLORS.primaryOrangeHex,
+    shadowOffset: {width: 0, height: 0},
+    shadowOpacity: searchFocusAnim.interpolate({inputRange: [0, 1], outputRange: [0, 0.4]}),
+    shadowRadius: 8,
+  };
+  const listStyle = {
+    opacity: listAnim,
+    transform: [{translateY: listAnim.interpolate({inputRange: [0, 1], outputRange: [30, 0]})}],
+  };
 
   const searchCoffee = (search: string) => {
     if (search != '') {
@@ -122,7 +184,7 @@ const HomeScreen = ({navigation}: any) => {
   };
 
   return (
-    <View style={styles.ScreenContainer}>
+    <SafeAreaView style={styles.ScreenContainer}>
       <StatusBar backgroundColor={COLORS.primaryBlackHex} />
       <ScrollView
         showsVerticalScrollIndicator={false}
@@ -130,17 +192,18 @@ const HomeScreen = ({navigation}: any) => {
         {/* App Header */}
         <HeaderBar />
 
-        <Text style={styles.ScreenTitle}>
+        <Animated.Text style={[styles.ScreenTitle, titleStyle]}>
           Find the best{'\n'}coffee for you
-        </Text>
+        </Animated.Text>
 
         {/* Search Input */}
 
-        <View style={styles.InputContainerComponent}>
-          <TouchableOpacity
-            onPress={() => {
-              searchCoffee(searchText);
-            }}>
+        <Animated.View style={searchStyle}>
+          <Animated.View style={[styles.InputContainerComponent, focusStyle]}>
+            <TouchableOpacity
+              onPress={() => {
+                searchCoffee(searchText);
+              }}>
             <CustomIcon
               style={styles.InputIcon}
               name="search"
@@ -155,6 +218,20 @@ const HomeScreen = ({navigation}: any) => {
           <TextInput
             placeholder="Find Your Coffee..."
             value={searchText}
+            onFocus={() => {
+              Animated.timing(searchFocusAnim, {
+                toValue: 1,
+                duration: 300,
+                useNativeDriver: false,
+              }).start();
+            }}
+            onBlur={() => {
+              Animated.timing(searchFocusAnim, {
+                toValue: 0,
+                duration: 300,
+                useNativeDriver: false,
+              }).start();
+            }}
             onChangeText={text => {
               setSearchText(text);
               searchCoffee(text);
@@ -174,10 +251,11 @@ const HomeScreen = ({navigation}: any) => {
                 color={COLORS.primaryLightGreyHex}
               />
             </TouchableOpacity>
-          ) : (
-            <></>
-          )}
-        </View>
+              ) : (
+                <></>
+              )}
+            </Animated.View>
+        </Animated.View>
 
         {/* Category Scroller */}
 
@@ -190,7 +268,11 @@ const HomeScreen = ({navigation}: any) => {
               key={index.toString()}
               style={styles.CategoryScrollViewContainer}>
               <TouchableOpacity
-                style={styles.CategoryScrollViewItem}
+                style={[
+                  styles.CategoryScrollViewItem,
+                  categoryIndex.index == index &&
+                    styles.ActiveCategoryContainer,
+                ]}
                 onPress={() => {
                   ListRef?.current?.scrollToOffset({
                     animated: true,
@@ -222,7 +304,10 @@ const HomeScreen = ({navigation}: any) => {
 
         {/* Coffee Flatlist */}
 
-        <FlatList
+        <Text style={styles.SectionTitle}>Popular Coffee</Text>
+
+        <Animated.View style={listStyle}>
+        <Animated.FlatList
           ref={ListRef}
           horizontal
           ListEmptyComponent={
@@ -234,32 +319,59 @@ const HomeScreen = ({navigation}: any) => {
           data={sortedCoffee}
           contentContainerStyle={styles.FlatListContainer}
           keyExtractor={item => item.id}
-          renderItem={({item}) => {
+          snapToInterval={ITEM_SIZE}
+          decelerationRate="fast"
+          bounces={false}
+          onScroll={Animated.event(
+            [{nativeEvent: {contentOffset: {x: scrollX}}}],
+            {useNativeDriver: true},
+          )}
+          scrollEventThrottle={16}
+          renderItem={({item, index}) => {
+            const inputRange = [
+              (index - 1) * ITEM_SIZE,
+              index * ITEM_SIZE,
+              (index + 1) * ITEM_SIZE,
+            ];
+            const scale = scrollX.interpolate({
+              inputRange,
+              outputRange: [0.85, 1, 0.85],
+              extrapolate: 'clamp',
+            });
+            const opacity = scrollX.interpolate({
+              inputRange,
+              outputRange: [0.6, 1, 0.6],
+              extrapolate: 'clamp',
+            });
             return (
-              <TouchableOpacity
-                onPress={() => {
-                  navigation.push('Details', {
-                    index: item.index,
-                    id: item.id,
-                    type: item.type,
-                  });
-                }}>
-                <CoffeeCard
-                  id={item.id}
-                  index={item.index}
-                  type={item.type}
-                  roasted={item.roasted}
-                  imagelink_square={item.imagelink_square}
-                  name={item.name}
-                  special_ingredient={item.special_ingredient}
-                  average_rating={item.average_rating}
-                  price={item.prices[2]}
-                  buttonPressHandler={CoffeCardAddToCart}
-                />
-              </TouchableOpacity>
+              <Animated.View style={{transform: [{scale}], opacity}}>
+                <TouchableOpacity
+                  activeOpacity={0.9}
+                  onPress={() => {
+                    navigation.push('Details', {
+                      index: item.index,
+                      id: item.id,
+                      type: item.type,
+                    });
+                  }}>
+                  <CoffeeCard
+                    id={item.id}
+                    index={item.index}
+                    type={item.type}
+                    roasted={item.roasted}
+                    imagelink_square={item.imagelink_square}
+                    name={item.name}
+                    special_ingredient={item.special_ingredient}
+                    average_rating={item.average_rating}
+                    price={item.prices[2]}
+                    buttonPressHandler={CoffeCardAddToCart}
+                  />
+                </TouchableOpacity>
+              </Animated.View>
             );
           }}
         />
+        </Animated.View>
 
         <Text style={styles.CoffeeBeansTitle}>Coffee Beans</Text>
 
@@ -301,7 +413,7 @@ const HomeScreen = ({navigation}: any) => {
           }}
         />
       </ScrollView>
-    </View>
+    </SafeAreaView>
   );
 };
 
@@ -345,17 +457,31 @@ const styles = StyleSheet.create({
   },
   CategoryScrollViewItem: {
     alignItems: 'center',
+    paddingHorizontal: SPACING.space_12,
+    paddingVertical: SPACING.space_8,
+    borderRadius: BORDERRADIUS.radius_20,
+    overflow: 'hidden',
+  },
+  ActiveCategoryContainer: {
+    backgroundColor: 'rgba(209, 120, 66, 0.15)',
+    shadowColor: COLORS.primaryOrangeHex,
+    shadowOffset: {width: 0, height: 0},
+    shadowOpacity: 0.5,
+    shadowRadius: 10,
+    elevation: 5,
   },
   CategoryText: {
     fontFamily: FONTFAMILY.poppins_semibold,
     fontSize: FONTSIZE.size_16,
     color: COLORS.primaryLightGreyHex,
-    marginBottom: SPACING.space_4,
   },
   ActiveCategory: {
-    height: SPACING.space_10,
-    width: SPACING.space_10,
-    borderRadius: BORDERRADIUS.radius_10,
+    position: 'absolute',
+    bottom: 0,
+    height: SPACING.space_4,
+    width: '60%',
+    borderTopLeftRadius: BORDERRADIUS.radius_10,
+    borderTopRightRadius: BORDERRADIUS.radius_10,
     backgroundColor: COLORS.primaryOrangeHex,
   },
   FlatListContainer: {
@@ -375,6 +501,13 @@ const styles = StyleSheet.create({
     marginTop: SPACING.space_20,
     fontFamily: FONTFAMILY.poppins_medium,
     color: COLORS.secondaryLightGreyHex,
+  },
+  SectionTitle: {
+    fontSize: FONTSIZE.size_16,
+    marginLeft: SPACING.space_30,
+    fontFamily: FONTFAMILY.poppins_semibold,
+    color: COLORS.secondaryLightGreyHex,
+    letterSpacing: 0.5,
   },
 });
 

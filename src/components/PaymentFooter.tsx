@@ -1,5 +1,6 @@
-import {StyleSheet, Text, View, TouchableOpacity} from 'react-native';
-import React from 'react';
+import {StyleSheet, Text, View, TouchableOpacity, Animated} from 'react-native';
+import React, {useRef, useEffect} from 'react';
+import LinearGradient from 'react-native-linear-gradient';
 import {
   BORDERRADIUS,
   COLORS,
@@ -24,6 +25,25 @@ const PaymentFooter: React.FC<PaymentFooterProps> = ({
   buttonPressHandler,
   buttonTitle,
 }) => {
+  const pulseAnim = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulseAnim, {
+          toValue: 1.05,
+          duration: 1200,
+          useNativeDriver: true,
+        }),
+        Animated.timing(pulseAnim, {
+          toValue: 1,
+          duration: 1200,
+          useNativeDriver: true,
+        }),
+      ])
+    ).start();
+  }, []);
+
   return (
     <View style={styles.PriceFooter}>
       <View style={styles.PriceContainer}>
@@ -33,9 +53,18 @@ const PaymentFooter: React.FC<PaymentFooterProps> = ({
         </Text>
       </View>
       <TouchableOpacity
-        style={styles.PayButton}
+        style={{flex: 1}}
+        activeOpacity={0.8}
         onPress={() => buttonPressHandler()}>
-        <Text style={styles.ButtonText}>{buttonTitle}</Text>
+        <Animated.View style={{transform: [{scale: pulseAnim}]}}>
+          <LinearGradient
+            start={{x: 0, y: 0}}
+            end={{x: 1, y: 1}}
+            colors={[COLORS.primaryOrangeHex, '#FF9800', '#F57C00']}
+            style={styles.PayButton}>
+            <Text style={styles.ButtonText}>{buttonTitle}</Text>
+          </LinearGradient>
+        </Animated.View>
       </TouchableOpacity>
     </View>
   );
@@ -67,12 +96,15 @@ const styles = StyleSheet.create({
     color: COLORS.primaryWhiteHex,
   },
   PayButton: {
-    backgroundColor: COLORS.primaryOrangeHex,
-    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     height: SPACING.space_36 * 2,
     borderRadius: BORDERRADIUS.radius_20,
+    elevation: 8,
+    shadowColor: COLORS.primaryOrangeHex,
+    shadowOffset: {width: 0, height: 4},
+    shadowOpacity: 0.4,
+    shadowRadius: 8,
   },
   ButtonText: {
     fontFamily: FONTFAMILY.poppins_semibold,

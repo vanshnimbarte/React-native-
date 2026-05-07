@@ -71,6 +71,11 @@ const styles = StyleSheet.create({
   CardContainer: {
     borderRadius: BORDERRADIUS.radius_25,
     overflow: 'hidden',
+    elevation: 4,
+    shadowColor: '#000',
+    shadowOffset: {width: 0, height: 2},
+    shadowOpacity: 0.25,
+    shadowRadius: 4,
   },
   ContainerLinearGradient: {
     gap: SPACING.space_10,

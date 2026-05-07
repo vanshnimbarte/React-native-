@@ -1,5 +1,7 @@
-import React, {useState} from 'react';
+import React, {useState, useRef, useEffect} from 'react';
 import {
+  Animated,
+  Easing,
   ScrollView,
   StatusBar,
   StyleSheet,
@@ -7,6 +9,8 @@ import {
   View,
   TouchableWithoutFeedback,
   TouchableOpacity,
+  Dimensions,
+  SafeAreaView,
 } from 'react-native';
 import {useStore} from '../store/store';
 import {
@@ -32,6 +36,48 @@ const DetailsScreen = ({navigation, route}: any) => {
 
   const [price, setPrice] = useState(ItemOfIndex.prices[0]);
   const [fullDesc, setFullDesc] = useState(false);
+
+  // ── Entrance animation ───────────────────────────────────────────
+  const screenAnim = useRef(new Animated.Value(0)).current;
+  const footerAnim = useRef(new Animated.Value(0)).current;
+  const sizeAnims = useRef([new Animated.Value(0), new Animated.Value(0), new Animated.Value(0)]).current;
+  const scrollY = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    Animated.parallel([
+      Animated.timing(screenAnim, {
+        toValue: 1,
+        duration: 450,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(footerAnim, {
+        toValue: 1,
+        duration: 500,
+        delay: 200,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.stagger(100, sizeAnims.map(anim =>
+        Animated.spring(anim, {
+          toValue: 1,
+          speed: 15,
+          bounciness: 10,
+          useNativeDriver: true,
+          delay: 300,
+        })
+      ))
+    ]).start();
+  }, []);
+
+  const screenStyle = {
+    opacity: screenAnim,
+    transform: [{translateY: screenAnim.interpolate({inputRange: [0, 1], outputRange: [40, 0]})}],
+  };
+  const footerStyle = {
+    opacity: footerAnim,
+    transform: [{translateY: footerAnim.interpolate({inputRange: [0, 1], outputRange: [40, 0]})}],
+  };
 
   const ToggleFavourite = (favourite: boolean, type: string, id: string) => {
     favourite ? deleteFromFavoriteList(type, id) : addToFavoriteList(type, id);
@@ -66,11 +112,17 @@ const DetailsScreen = ({navigation, route}: any) => {
   };
 
   return (
-    <View style={styles.ScreenContainer}>
-      <StatusBar backgroundColor={COLORS.primaryBlackHex} />
-      <ScrollView
+    <SafeAreaView style={styles.ScreenContainer}>
+      <StatusBar backgroundColor={COLORS.primaryBlackHex} translucent={true} />
+      <Animated.ScrollView
         showsVerticalScrollIndicator={false}
+        onScroll={Animated.event(
+          [{nativeEvent: {contentOffset: {y: scrollY}}}],
+          {useNativeDriver: true}
+        )}
+        scrollEventThrottle={16}
         contentContainerStyle={styles.ScrollViewFlex}>
+        <Animated.View style={screenStyle}>
         <ImageBackgroundInfo
           EnableBackHandler={true}
           imagelink_portrait={ItemOfIndex.imagelink_portrait}
@@ -87,7 +139,7 @@ const DetailsScreen = ({navigation, route}: any) => {
           ToggleFavourite={ToggleFavourite}
         />
 
-        <View style={styles.FooterInfoArea}>
+        <Animated.View style={[styles.FooterInfoArea, screenStyle]}>
           <Text style={styles.InfoTitle}>Description</Text>
           {fullDesc ? (
             <TouchableWithoutFeedback
@@ -110,9 +162,15 @@ const DetailsScreen = ({navigation, route}: any) => {
           )}
           <Text style={styles.InfoTitle}>Size</Text>
           <View style={styles.SizeOuterContainer}>
-            {ItemOfIndex.prices.map((data: any) => (
-              <TouchableOpacity
+            {ItemOfIndex.prices.map((data: any, index: number) => (
+              <Animated.View
                 key={data.size}
+                style={{
+                  flex: 1,
+                  transform: [{scale: sizeAnims[index] ? sizeAnims[index] : 1}],
+                  opacity: sizeAnims[index] ? sizeAnims[index] : 1,
+                }}>
+              <TouchableOpacity
                 onPress={() => {
                   setPrice(data);
                 }}
@@ -122,6 +180,10 @@ const DetailsScreen = ({navigation, route}: any) => {
                     borderColor:
                       data.size == price.size
                         ? COLORS.primaryOrangeHex
+                        : COLORS.primaryDarkGreyHex,
+                    backgroundColor: 
+                      data.size == price.size 
+                        ? COLORS.primaryOrangeHex + '1A' 
                         : COLORS.primaryDarkGreyHex,
                   },
                 ]}>
@@ -142,9 +204,12 @@ const DetailsScreen = ({navigation, route}: any) => {
                   {data.size}
                 </Text>
               </TouchableOpacity>
+              </Animated.View>
             ))}
           </View>
-        </View>
+        </Animated.View>
+        </Animated.View>
+        <Animated.View style={footerStyle}>
         <PaymentFooter
           price={price}
           buttonTitle="Add to Cart"
@@ -161,8 +226,9 @@ const DetailsScreen = ({navigation, route}: any) => {
             });
           }}
         />
-      </ScrollView>
-    </View>
+        </Animated.View>
+      </Animated.ScrollView>
+    </SafeAreaView>
   );
 };
 
@@ -190,6 +256,7 @@ const styles = StyleSheet.create({
     fontSize: FONTSIZE.size_14,
     color: COLORS.primaryWhiteHex,
     marginBottom: SPACING.space_30,
+    lineHeight: 22,
   },
   SizeOuterContainer: {
     flex: 1,
@@ -203,8 +270,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     height: SPACING.space_24 * 2,
-    borderRadius: BORDERRADIUS.radius_10,
+    borderRadius: BORDERRADIUS.radius_15,
     borderWidth: 2,
+    elevation: 2,
+    shadowColor: '#000',
+    shadowOffset: {width: 0, height: 2},
+    shadowOpacity: 0.15,
+    shadowRadius: 4,
   },
   SizeText: {
     fontFamily: FONTFAMILY.poppins_medium,

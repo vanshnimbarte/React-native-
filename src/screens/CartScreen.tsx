@@ -1,11 +1,14 @@
-import React from 'react';
+import React, {useEffect, useRef} from 'react';
 import {
+  Animated,
+  Easing,
   ScrollView,
   StatusBar,
   StyleSheet,
   Text,
   View,
   TouchableOpacity,
+  SafeAreaView,
 } from 'react-native';
 import {useStore} from '../store/store';
 import {useBottomTabBarHeight} from '@react-navigation/bottom-tabs';
@@ -27,6 +30,39 @@ const CartScreen = ({navigation, route}: any) => {
   const calculateCartPrice = useStore((state: any) => state.calculateCartPrice);
   const tabBarHeight = useBottomTabBarHeight();
 
+  // ── Header entrance animation ──────────────────────────────────
+  const headerAnim = useRef(new Animated.Value(0)).current;
+  const listAnim = useRef(new Animated.Value(0)).current;
+  const footerAnim = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    Animated.stagger(80, [
+      Animated.timing(headerAnim, {
+        toValue: 1,
+        duration: 400,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(listAnim, {
+        toValue: 1,
+        duration: 450,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(footerAnim, {
+        toValue: 1,
+        duration: 400,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }, []);
+
+  const makeAnimStyle = (anim: Animated.Value) => ({
+    opacity: anim,
+    transform: [{translateY: anim.interpolate({inputRange: [0, 1], outputRange: [30, 0]})}],
+  });
+
   const buttonPressHandler = () => {
     navigation.push('Payment', {amount: CartPrice});
   };
@@ -41,7 +77,7 @@ const CartScreen = ({navigation, route}: any) => {
     calculateCartPrice();
   };
   return (
-    <View style={styles.ScreenContainer}>
+    <SafeAreaView style={styles.ScreenContainer}>
       <StatusBar backgroundColor={COLORS.primaryBlackHex} />
 
       <ScrollView
@@ -50,12 +86,14 @@ const CartScreen = ({navigation, route}: any) => {
         <View
           style={[styles.ScrollViewInnerView, {marginBottom: tabBarHeight}]}>
           <View style={styles.ItemContainer}>
+            <Animated.View style={makeAnimStyle(headerAnim)}>
             <HeaderBar title="Cart" />
+            </Animated.View>
 
             {CartList.length == 0 ? (
               <EmptyListAnimation title={'Cart is Empty'} />
             ) : (
-              <View style={styles.ListItemContainer}>
+              <Animated.View style={[styles.ListItemContainer, makeAnimStyle(listAnim)]}>
                 {CartList.map((data: any) => (
                   <TouchableOpacity
                     onPress={() => {
@@ -83,22 +121,24 @@ const CartScreen = ({navigation, route}: any) => {
                     />
                   </TouchableOpacity>
                 ))}
-              </View>
+              </Animated.View>
             )}
           </View>
 
           {CartList.length != 0 ? (
+            <Animated.View style={makeAnimStyle(footerAnim)}>
             <PaymentFooter
               buttonPressHandler={buttonPressHandler}
               buttonTitle="Pay"
               price={{price: CartPrice, currency: '$'}}
             />
+            </Animated.View>
           ) : (
             <></>
           )}
         </View>
       </ScrollView>
-    </View>
+    </SafeAreaView>
   );
 };
 
